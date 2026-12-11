@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Study Spirit — Focus Tab Blocker",
+  "version": "1.0.0",
+  "description": "Companion extension for Study Spirit that closes or redirects distracting social media tabs during active study sprints.",
+  "permissions": ["tabs", "storage", "alarms"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Study Spirit Focus Blocker"
+  }
+}

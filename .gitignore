@@ -1,0 +1,19 @@
+# Dependencies & Build
+node_modules/
+dist/
+.buildtmp/
+.tmp/
+
+# Environment & Secrets (never commit API keys)
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Local tool / skill scratch folders
+.hallmark/
+.taste-skill/
+.vercel/
+*.log
+.DS_Store
+Thumbs.db
