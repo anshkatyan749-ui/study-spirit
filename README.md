@@ -1,5 +1,8 @@
 # Study Spirit — Smart Study Planner (IAIB 2026)
 
+- **Live App (Public, No Login):** https://study-spirit-mu.vercel.app
+- **Public GitHub Repository:** https://github.com/anshkatyan749-ui/study-spirit
+
 **Study Spirit** is a browser-based personal study tracker, quiz & mind-map generator, and focus workspace built for **IAIB 2026 (Problem Statement: StudySprint — Smart Study Planner)**.
 
 It starts with a clean slate (`0` hours, no pre-filled fake sessions), validates student names and study inputs strictly, stores all study history directly in your browser (`localStorage` + consent cookies), and works seamlessly across desktop and small mobile screens without any login or backend server.
