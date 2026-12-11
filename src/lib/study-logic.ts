@@ -782,6 +782,41 @@ export function getInitials(fullName: string): string {
   return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
+const TRACK_VALID_RE = /^[A-Za-z0-9][A-Za-z0-9\s.&+/,'()-]{0,46}[A-Za-z0-9)]?$/;
+
+export function validateAcademicTrack(raw: unknown): {
+  ok: boolean;
+  value?: string;
+  error?: string;
+} {
+  const value = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+  if (!value) {
+    return {
+      ok: false,
+      error: "Select or enter your class or exam (e.g., Class 10, JEE, Boards).",
+    };
+  }
+  if (value.length < 2 || value.length > 48) {
+    return {
+      ok: false,
+      error: "Class or exam must be between 2 and 48 characters.",
+    };
+  }
+  if (/[<>/{}[\]\\;=$@]/.test(value) || !TRACK_VALID_RE.test(value)) {
+    return {
+      ok: false,
+      error: "Use standard letters, numbers, or spaces for your class or exam.",
+    };
+  }
+  if (REPEATED_CHAR_RE.test(value) || BANNED_NAME_WORDS.has(value.toLowerCase())) {
+    return {
+      ok: false,
+      error: "Enter a real class or exam name (no placeholder or repeated text).",
+    };
+  }
+  return { ok: true, value };
+}
+
 export function setCookie(name: string, value: string, days = 180): void {
   if (typeof document === "undefined") return;
   const expires = new Date(Date.now() + days * MS_PER_DAY).toUTCString();

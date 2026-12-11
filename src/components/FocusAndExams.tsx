@@ -46,6 +46,7 @@ export function FocusAndExams({
   onAddExam,
   onRemoveExam,
   onLogFocusSession,
+  onActivity,
   onToast,
 }: {
   knownSubjects: string[];
@@ -53,6 +54,7 @@ export function FocusAndExams({
   onAddExam: (exam: StudyExam) => void;
   onRemoveExam: (id: string) => void;
   onLogFocusSession: (subject: string, minutes: number) => void;
+  onActivity?: (reason: string) => void;
   onToast: (msg: string) => void;
 }) {
   const todayStr = toLocalDateString();
@@ -147,6 +149,7 @@ export function FocusAndExams({
     setAskFocusModal(false);
     setTimerRunning(true);
     setFullFocusActive(withLockdown);
+    onActivity?.(`Started ${timerSubject} focus timer`);
 
     if (withLockdown) {
       if ("Notification" in window && Notification.permission === "default") {
@@ -197,6 +200,7 @@ export function FocusAndExams({
       setAskFocusModal(true);
     } else {
       setTimerRunning(true);
+      onActivity?.(`Resumed ${timerSubject} focus timer`);
     }
   };
 

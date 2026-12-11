@@ -11,6 +11,7 @@ import {
   validateGoal,
   validateExam,
   validateStudentName,
+  validateAcademicTrack,
   getInitials,
   getLast7DaysWindow,
   computeDashboardStats,
@@ -170,6 +171,11 @@ test("validateStudentName blocks unusual inputs and normalizes valid names", () 
   assert.equal(valid.last, "Sharma");
   assert.equal(valid.fullName, "Riya Sharma");
   assert.equal(getInitials("Riya Sharma"), "RS");
+
+  assert.equal(validateAcademicTrack("").ok, false);
+  assert.equal(validateAcademicTrack("<script>").ok, false);
+  assert.equal(validateAcademicTrack("aaaa").ok, false);
+  assert.equal(validateAcademicTrack("  Class 10 CBSE  ").value, "Class 10 CBSE");
 });
 
 test("extractYouTubeVideoId parses standard, short, and shorts URLs", () => {

@@ -41,6 +41,7 @@ const GEMINI_KEY_STORAGE = "studyspirit_byok_gemini";
 export function QuizStudio({
   knownSubjects,
   onLogQuizSession,
+  onActivity,
   onToast,
 }: {
   knownSubjects: string[];
@@ -51,6 +52,7 @@ export function QuizStudio({
     confidence: number;
     date: string;
   }) => void;
+  onActivity?: (reason: string) => void;
   onToast: (msg: string) => void;
 }) {
   const reduce = useReducedMotion();
@@ -221,6 +223,7 @@ export function QuizStudio({
       setStartedAtMs(Date.now());
       setRemainingSeconds(timerMinutes > 0 ? timerMinutes * 60 : null);
       setOutputView("quiz");
+      onActivity?.(`Generated ${subject} quiz & mind map`);
       onToast(
         `Generated ${generated.questions.length} ${difficulty} questions & mind map`
       );

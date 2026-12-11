@@ -62,7 +62,7 @@ import {
   SessionForm,
   type SessionFormValues,
 } from "@/components/SessionForm";
-import { LandingGate } from "@/components/LandingGate";
+import { LandingGate, type LandingProfilePayload } from "@/components/LandingGate";
 import { QuizStudio } from "@/components/QuizStudio";
 import { FocusAndExams } from "@/components/FocusAndExams";
 import {
@@ -83,6 +83,7 @@ import {
   getLast7DaysWindow,
   setCookie,
   toLocalDateString,
+  validateAcademicTrack,
   validateGoal,
   validateStudentName,
   type StudyExam,
@@ -106,6 +107,7 @@ interface StudentProfile {
   firstName: string;
   lastName: string;
   fullName: string;
+  academicTrack?: string;
   isGuest?: boolean;
 }
 
@@ -117,6 +119,7 @@ interface PersistedState {
   palette: StudyPalette;
   plannerTitle: string;
   profile: StudentProfile | null;
+  liveActivityDate: string | null;
 }
 
 function loadProfileFromCookie(): StudentProfile | null {
@@ -155,6 +158,10 @@ function loadInitialState(): PersistedState {
                 firstName: String(p.firstName || p.fullName.split(" ")[0] || "Student"),
                 lastName: String(p.lastName || ""),
                 fullName: String(p.fullName),
+                academicTrack:
+                  typeof p.academicTrack === "string" && p.academicTrack.trim()
+                    ? p.academicTrack.trim()
+                    : undefined,
                 isGuest: Boolean(p.isGuest),
               }
             : loadProfileFromCookie();
@@ -172,6 +179,8 @@ function loadInitialState(): PersistedState {
               ? parsed.plannerTitle.trim()
               : "Study Spirit",
           profile: validProfile,
+          liveActivityDate:
+            typeof parsed.liveActivityDate === "string" ? parsed.liveActivityDate : null,
         };
       }
     }
@@ -186,6 +195,7 @@ function loadInitialState(): PersistedState {
     palette: "pastel",
     plannerTitle: "Study Spirit",
     profile: loadProfileFromCookie(),
+    liveActivityDate: null,
   };
 }
 
@@ -208,11 +218,19 @@ export default function StudySpiritApp() {
   const [theme, setTheme] = useState<StudyTheme>(initial.theme);
   const [palette, setPalette] = useState<StudyPalette>(initial.palette);
   const [plannerTitle, setPlannerTitle] = useState<string>(initial.plannerTitle);
+  const [liveActivityDate, setLiveActivityDate] = useState<string | null>(
+    initial.liveActivityDate
+  );
 
   // Settings profile editor draft
   const [firstDraft, setFirstDraft] = useState(initial.profile?.firstName ?? "");
   const [lastDraft, setLastDraft] = useState(initial.profile?.lastName ?? "");
-  const [profileErr, setProfileErr] = useState<{ firstName?: string; lastName?: string }>({});
+  const [trackDraft, setTrackDraft] = useState(initial.profile?.academicTrack ?? "");
+  const [profileErr, setProfileErr] = useState<{
+    firstName?: string;
+    lastName?: string;
+    academicTrack?: string;
+  }>({});
 
   const [view, setView] = useState<ViewId>("overview");
   const [bellOpen, setBellOpen] = useState(false);
@@ -244,12 +262,13 @@ export default function StudySpiritApp() {
           palette,
           plannerTitle,
           profile,
+          liveActivityDate,
         })
       );
     } catch {
       // Ignore quota errors
     }
-  }, [goalHours, sessions, exams, theme, palette, plannerTitle, profile]);
+  }, [goalHours, sessions, exams, theme, palette, plannerTitle, profile, liveActivityDate]);
 
   // Close bell popover on Escape or outside click
   useEffect(() => {
@@ -277,6 +296,15 @@ export default function StudySpiritApp() {
     () => computeDashboardStats(sessions, goalHours, todayStr),
     [sessions, goalHours, todayStr]
   );
+  const effectiveStreakDays = useMemo(
+    () => Math.max(stats.streakDays, liveActivityDate === todayStr ? 1 : 0),
+    [stats.streakDays, liveActivityDate, todayStr]
+  );
+  const effectiveActiveDays7d = useMemo(
+    () => Math.max(stats.activeDays7d, effectiveStreakDays > 0 ? 1 : 0),
+    [stats.activeDays7d, effectiveStreakDays]
+  );
+  const effectiveStudiedToday = studiedToday || liveActivityDate === todayStr;
   const alerts = useMemo(
     () => computeSmartAlerts(sessions, goalHours, DEFAULT_SUBJECTS, todayStr),
     [sessions, goalHours, todayStr]
@@ -313,6 +341,17 @@ export default function StudySpiritApp() {
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   }, []);
 
+  const triggerLiveStreak = useCallback(
+    (reason?: string) => {
+      const wasZero = stats.streakDays === 0 && liveActivityDate !== todayStr;
+      setLiveActivityDate(todayStr);
+      if (wasZero) {
+        toast(reason ? `Streak ignited! ${reason}` : "Streak ignited! Day 1 is alive.");
+      }
+    },
+    [stats.streakDays, liveActivityDate, todayStr, toast]
+  );
+
   const setThemeWithWipe = (next: StudyTheme, btn?: HTMLElement | null) => {
     if (next === theme) return;
     const flip = () => {
@@ -348,21 +387,19 @@ export default function StudySpiritApp() {
       .catch(() => {});
   };
 
-  const handleProfileEnter = (entered: {
-    firstName: string;
-    lastName: string;
-    fullName: string;
-  }) => {
+  const handleProfileEnter = (entered: LandingProfilePayload) => {
     setProfile({
       firstName: entered.firstName,
       lastName: entered.lastName,
       fullName: entered.fullName,
+      academicTrack: entered.academicTrack,
       isGuest: false,
     });
     setFirstDraft(entered.firstName);
     setLastDraft(entered.lastName);
+    setTrackDraft(entered.academicTrack);
     setCookie(PROFILE_COOKIE_KEY, entered.fullName, 180);
-    toast(`Welcome, ${entered.firstName}!`);
+    toast(`Welcome, ${entered.firstName} (${entered.academicTrack})!`);
   };
 
   const handleSkipGuest = () => {
@@ -370,27 +407,38 @@ export default function StudySpiritApp() {
       firstName: "Guest",
       lastName: "Learner",
       fullName: "Guest Learner",
+      academicTrack: "General Study",
       isGuest: true,
     });
     setFirstDraft("");
     setLastDraft("");
+    setTrackDraft("");
     toast("Entered Study Spirit in guest mode");
   };
 
   const handleSaveProfileSettings = (e: FormEvent) => {
     e.preventDefault();
     const check = validateStudentName(firstDraft, lastDraft);
-    setProfileErr(check.errors);
-    if (!check.ok || !check.first || !check.last || !check.fullName) return;
+    const trackCheck = trackDraft.trim()
+      ? validateAcademicTrack(trackDraft)
+      : { ok: true, value: undefined, error: undefined };
+    setProfileErr({
+      firstName: check.errors.firstName,
+      lastName: check.errors.lastName,
+      academicTrack: trackCheck.ok ? undefined : trackCheck.error,
+    });
+    if (!check.ok || !check.first || !check.last || !check.fullName || !trackCheck.ok) return;
 
     setProfile({
       firstName: check.first,
       lastName: check.last,
       fullName: check.fullName,
+      academicTrack: trackCheck.value,
       isGuest: false,
     });
     setFirstDraft(check.first);
     setLastDraft(check.last);
+    setTrackDraft(trackCheck.value ?? "");
     setCookie(PROFILE_COOKIE_KEY, check.fullName, 180);
     toast(`Profile updated to ${check.fullName}`);
   };
@@ -410,9 +458,14 @@ export default function StudySpiritApp() {
 
   const handleAddSession = (session: StudySession) => {
     setSessions((prev) => [...prev, session]);
+    setLiveActivityDate(todayStr);
     setSheetMode("closed");
     setSheetPrefill(undefined);
-    toast(`Saved ${session.subject} (${session.minutes} min)`);
+    toast(
+      stats.streakDays === 0 && liveActivityDate !== todayStr
+        ? `Saved ${session.subject} (${session.minutes}m) · Flame streak ignited!`
+        : `Saved ${session.subject} (${session.minutes} min)`
+    );
   };
 
   const handleSaveEdit = (updated: StudySession) => {
@@ -480,6 +533,7 @@ export default function StudySpiritApp() {
       updatedAt: nowIso,
     };
     setSessions((prev) => [...prev, entry]);
+    setLiveActivityDate(todayStr);
     toast(`Logged quiz session: ${payload.subject} (${payload.confidence}/5)`);
   };
 
@@ -523,6 +577,7 @@ export default function StudySpiritApp() {
     setUndoItem(null);
     setSessions([]);
     setExams([]);
+    setLiveActivityDate(null);
     setFilterQuery("");
     setFilterSubject("");
     setFilterFrom("");
@@ -795,14 +850,26 @@ export default function StudySpiritApp() {
                       {getInitials(profile.fullName)}
                     </span>
                     <span className="grid min-w-0 leading-tight">
-                      <b className="truncate text-[13.5px] font-bold tracking-[-0.015em] sm:text-[14.5px]" data-testid="student-name-topbar">
-                        {profile.fullName}
-                      </b>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <b className="truncate text-[13.5px] font-bold tracking-[-0.015em] sm:text-[14.5px]" data-testid="student-name-topbar">
+                          {profile.fullName}
+                        </b>
+                        {profile.academicTrack && (
+                          <span className="hidden rounded-full bg-[var(--cb-primary-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--cb-primary-ink)] xl:inline-block">
+                            {profile.academicTrack}
+                          </span>
+                        )}
+                      </span>
                       <span className="flex items-center gap-1.5">
                         <span className="font-cursive text-[15px] font-semibold leading-none text-[var(--cb-primary-ink)] sm:text-[16px]">
                           {plannerTitle}
                         </span>
-                        <span className="cb-faint font-mono text-[10.5px] max-md:hidden">
+                        {profile.academicTrack && (
+                          <span className="cb-faint truncate text-[10.5px] font-semibold xl:hidden">
+                            · {profile.academicTrack}
+                          </span>
+                        )}
+                        <span className="cb-faint font-mono text-[10.5px] max-xl:hidden">
                           · {todayStr}
                         </span>
                       </span>
@@ -833,12 +900,12 @@ export default function StudySpiritApp() {
                   />
                 </div>
 
-                <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
+                <div className="flex items-center gap-1.5 justify-self-end sm:gap-2.5">
                   <span className="sm:hidden">
-                    <StreakFlame days={stats.streakDays} compact />
+                    <StreakFlame days={effectiveStreakDays} compact />
                   </span>
                   <span className="hidden sm:inline-flex">
-                    <StreakFlame days={stats.streakDays} />
+                    <StreakFlame days={effectiveStreakDays} />
                   </span>
                   <button
                     type="button"
@@ -1048,14 +1115,14 @@ export default function StudySpiritApp() {
                             <div className="flex items-end justify-between gap-2">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <StreakFlame days={stats.streakDays} compact />
+                                  <StreakFlame days={effectiveStreakDays} size="lg" />
                                 </div>
                                 <p className="cb-faint mt-1.5 text-[12px]">
-                                  {stats.activeDays7d} of 7 active days
+                                  {effectiveActiveDays7d} of 7 active days
                                 </p>
                               </div>
                               <div className="max-sm:hidden">
-                                <MiniRing share={stats.activeDays7d / 7} />
+                                <MiniRing share={effectiveActiveDays7d / 7} />
                               </div>
                             </div>
                             <button
@@ -1696,6 +1763,7 @@ export default function StudySpiritApp() {
                       <QuizStudio
                         knownSubjects={knownSubjects}
                         onLogQuizSession={handleQuizLogSession}
+                        onActivity={triggerLiveStreak}
                         onToast={toast}
                       />
                     </motion.div>
@@ -1715,6 +1783,7 @@ export default function StudySpiritApp() {
                         onAddExam={handleAddExamObj}
                         onRemoveExam={handleRemoveExam}
                         onLogFocusSession={handleFocusLogSession}
+                        onActivity={triggerLiveStreak}
                         onToast={toast}
                       />
                     </motion.div>
@@ -1750,7 +1819,7 @@ export default function StudySpiritApp() {
                           </button>
                         </div>
 
-                        <form onSubmit={handleSaveProfileSettings} noValidate className="grid gap-3 border-t border-[var(--cb-line)] pt-4 sm:grid-cols-3 sm:items-end">
+                        <form onSubmit={handleSaveProfileSettings} noValidate className="grid gap-3 border-t border-[var(--cb-line)] pt-4 sm:grid-cols-2 lg:grid-cols-4 sm:items-end">
                           <label className="grid gap-1">
                             <span className="cb-muted text-xs font-semibold">First name</span>
                             <input
@@ -1789,16 +1858,35 @@ export default function StudySpiritApp() {
                               </span>
                             )}
                           </label>
+                          <label className="grid gap-1">
+                            <span className="cb-muted text-xs font-semibold">Class or Exam</span>
+                            <input
+                              type="text"
+                              className="cb-input"
+                              placeholder="e.g. Class 10, JEE"
+                              aria-invalid={Boolean(profileErr.academicTrack)}
+                              value={trackDraft}
+                              onChange={(e) => {
+                                setTrackDraft(e.target.value);
+                                setProfileErr({});
+                              }}
+                            />
+                            {profileErr.academicTrack && (
+                              <span role="alert" className="text-xs font-semibold text-[var(--cb-down)]">
+                                {profileErr.academicTrack}
+                              </span>
+                            )}
+                          </label>
                           <button type="submit" className="cb-btn cb-btn-ink">
-                            Save name
+                            Save profile
                           </button>
                         </form>
                       </section>
 
                       {/* Device Notifications & Reminders */}
                       <DeviceNotificationSettings
-                        streakDays={stats.streakDays}
-                        studiedToday={studiedToday}
+                        streakDays={effectiveStreakDays}
+                        studiedToday={effectiveStudiedToday}
                         onToast={toast}
                       />
 
