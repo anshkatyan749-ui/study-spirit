@@ -56,7 +56,7 @@ import {
   SpotlightCard,
 } from "@/components/ui/react-bits";
 import { StreakFlame } from "@/components/ui/StreakFlame";
-import { StudySpiritLogo, SubjectBadge } from "@/components/ui/SubjectLogos";
+import { SubjectBadge } from "@/components/ui/SubjectLogos";
 import { SubjectDonutChart, SubjectLensChart } from "@/components/StudyCharts";
 import {
   SessionForm,
@@ -78,7 +78,6 @@ import {
   DEFAULT_GOAL_HOURS,
   DEFAULT_SUBJECTS,
   filterSessions,
-  getCookie,
   getInitials,
   getLast7DaysWindow,
   setCookie,
@@ -92,7 +91,7 @@ import {
 
 type ViewId = "overview" | "sessions" | "quiz" | "focus" | "appearance";
 
-const STORAGE_KEY = "studyspirit_v4_state";
+const STORAGE_KEY = "studyspirit_v5_state";
 const PROFILE_COOKIE_KEY = "studyspirit_student";
 
 const CONFIDENCE_LABELS: Record<number, string> = {
@@ -108,6 +107,7 @@ interface StudentProfile {
   lastName: string;
   fullName: string;
   academicTrack?: string;
+  weakestSubjects?: string[];
   isGuest?: boolean;
 }
 
@@ -120,28 +120,6 @@ interface PersistedState {
   plannerTitle: string;
   profile: StudentProfile | null;
   liveActivityDate: string | null;
-}
-
-function loadProfileFromCookie(): StudentProfile | null {
-  try {
-    const raw = getCookie(PROFILE_COOKIE_KEY);
-    if (!raw) return null;
-    const parts = raw.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      const check = validateStudentName(parts[0] ?? "", parts.slice(1).join(" "));
-      if (check.ok && check.first && check.last && check.fullName) {
-        return {
-          firstName: check.first,
-          lastName: check.last,
-          fullName: check.fullName,
-          isGuest: false,
-        };
-      }
-    }
-  } catch {
-    // Ignore cookie decode errors
-  }
-  return null;
 }
 
 function loadInitialState(): PersistedState {
@@ -162,9 +140,12 @@ function loadInitialState(): PersistedState {
                   typeof p.academicTrack === "string" && p.academicTrack.trim()
                     ? p.academicTrack.trim()
                     : undefined,
+                weakestSubjects: Array.isArray(p.weakestSubjects)
+                  ? p.weakestSubjects.filter((s: unknown): s is string => typeof s === "string")
+                  : undefined,
                 isGuest: Boolean(p.isGuest),
               }
-            : loadProfileFromCookie();
+            : null;
 
         return {
           goalHours: goalCheck.ok && goalCheck.value ? goalCheck.value : DEFAULT_GOAL_HOURS,
@@ -189,12 +170,12 @@ function loadInitialState(): PersistedState {
   }
   return {
     goalHours: DEFAULT_GOAL_HOURS,
-    sessions: [],
-    exams: [],
+    sessions: createSampleData(),
+    exams: createSampleExams(),
     theme: "light",
     palette: "pastel",
     plannerTitle: "Study Spirit",
-    profile: loadProfileFromCookie(),
+    profile: null,
     liveActivityDate: null,
   };
 }
@@ -327,13 +308,18 @@ export default function StudySpiritApp() {
   const knownSubjects = useMemo(() => {
     const map = new Map<string, string>();
     for (const s of DEFAULT_SUBJECTS) map.set(s.toLowerCase(), s);
+    for (const s of profile?.weakestSubjects ?? []) {
+      if (s && !map.has(s.toLowerCase())) {
+        map.set(s.toLowerCase(), s);
+      }
+    }
     for (const s of sessions) {
       if (s.subject && !map.has(s.subject.toLowerCase())) {
         map.set(s.subject.toLowerCase(), s.subject);
       }
     }
     return Array.from(map.values());
-  }, [sessions]);
+  }, [sessions, profile?.weakestSubjects]);
 
   const toast = useCallback((text: string) => {
     const id = Date.now() + Math.random();
@@ -393,13 +379,14 @@ export default function StudySpiritApp() {
       lastName: entered.lastName,
       fullName: entered.fullName,
       academicTrack: entered.academicTrack,
+      weakestSubjects: entered.weakestSubjects,
       isGuest: false,
     });
     setFirstDraft(entered.firstName);
     setLastDraft(entered.lastName);
     setTrackDraft(entered.academicTrack);
     setCookie(PROFILE_COOKIE_KEY, entered.fullName, 180);
-    toast(`Welcome, ${entered.firstName} (${entered.academicTrack})!`);
+    toast(`Welcome, ${entered.firstName}! Focus set on ${entered.weakestSubjects.join(", ")}.`);
   };
 
   const handleSkipGuest = () => {
@@ -434,6 +421,7 @@ export default function StudySpiritApp() {
       lastName: check.last,
       fullName: check.fullName,
       academicTrack: trackCheck.value,
+      weakestSubjects: profile?.weakestSubjects,
       isGuest: false,
     });
     setFirstDraft(check.first);
@@ -875,14 +863,6 @@ export default function StudySpiritApp() {
                       </span>
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setView("overview")}
-                    aria-label="Study Spirit Home"
-                    className="hidden flex-none rounded-xl transition-transform hover:scale-105 sm:inline-flex"
-                  >
-                    <StudySpiritLogo size={36} />
-                  </button>
                 </div>
 
                 <div className="hidden justify-self-center lg:block">
@@ -956,6 +936,19 @@ export default function StudySpiritApp() {
                       </span>
                     </div>
                     <p className="cb-muted mt-1 text-[13.5px]">{coachNote}</p>
+                    {profile.weakestSubjects && profile.weakestSubjects.length > 0 && (
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] cb-faint">
+                        <span>Target focus subjects:</span>
+                        {profile.weakestSubjects.map((s) => (
+                          <span
+                            key={s}
+                            className="rounded-full bg-[var(--cb-down-soft)] px-2 py-0.5 font-semibold text-[var(--cb-down)]"
+                          >
+                            {s}
+                          </span>
+                        ))}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
