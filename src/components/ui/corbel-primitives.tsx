@@ -226,11 +226,11 @@ export function RiseTitle({ text }: { text: string }) {
   return (
     <h1
       aria-label={text}
-      className="text-[26px] font-semibold leading-[1.06] tracking-[-0.025em] sm:text-[32px]"
+      className="text-[26px] font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[32px]"
     >
       {words.map((w, wi) => (
         <span key={`${text}-${wi}`} aria-hidden="true">
-          <span className="inline-block overflow-hidden pb-[.08em] align-top -mb-[.08em]">
+          <span className="inline-block overflow-hidden pb-[.14em] align-top -mb-[.14em]">
             {[...w].map((c, ci) => {
               const d = n++ * 0.018;
               return (
