@@ -1498,6 +1498,27 @@ export default function StudySpiritApp() {
                           </label>
                         </div>
 
+                        {filterFrom && filterTo && filterFrom > filterTo && (
+                          <div
+                            role="alert"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--cb-warn-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--cb-warn)]"
+                          >
+                            <span>
+                              &ldquo;From&rdquo; date ({filterFrom}) is later than &ldquo;To&rdquo; date ({filterTo}).
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFilterFrom(filterTo);
+                                setFilterTo(filterFrom);
+                              }}
+                              className="underline hover:opacity-80"
+                            >
+                              Swap dates
+                            </button>
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cb-line)] pt-3">
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -1552,7 +1573,7 @@ export default function StudySpiritApp() {
                           <div className="grid place-items-center gap-2 p-12 text-center">
                             <b className="text-[16px] font-semibold">No study sessions saved yet</b>
                             <p className="cb-muted max-w-md text-[13.5px]">
-                              Your account starts completely clean at zero. Log your first session or load demo data if you want to preview the charts right away.
+                              Your study history is empty. Log a session or load sample demo data if you want to preview the charts right away.
                             </p>
                             <div className="mt-2 flex flex-wrap justify-center gap-2">
                               <button

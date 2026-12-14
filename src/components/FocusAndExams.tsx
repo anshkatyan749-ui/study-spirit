@@ -80,31 +80,34 @@ export function FocusAndExams({
   const [examDate, setExamDate] = useState(() => addDays(todayStr, 7));
   const [examErr, setExamErr] = useState<string | null>(null);
 
-  // Timer tick
+  // Timer tick (pure state transitions; completion side-effects handled in separate effect)
   useEffect(() => {
     if (!timerRunning) return;
     const id = window.setInterval(() => {
       setElapsedFocusSec((e) => e + 1);
       setTimerSeconds((prev) => {
         if (timerMode === "pomodoro") {
-          if (prev <= 1) {
-            setTimerRunning(false);
-            playAlertChime();
-            if ("Notification" in window && Notification.permission === "granted") {
-              new Notification("Study Spirit: Sprint Complete", {
-                body: `Great focus on ${timerSubject}! Log your session now.`,
-              });
-            }
-            onToast("Focus sprint complete!");
-            return 0;
-          }
-          return prev - 1;
+          return prev <= 1 ? 0 : prev - 1;
         }
         return prev + 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timerRunning, timerMode, timerSubject, onToast]);
+  }, [timerRunning, timerMode]);
+
+  // Trigger completion alert when Pomodoro sprint reaches 0 cleanly
+  useEffect(() => {
+    if (timerRunning && timerMode === "pomodoro" && timerSeconds === 0) {
+      setTimerRunning(false);
+      playAlertChime();
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Study Spirit: Sprint Complete", {
+          body: `Great focus on ${timerSubject}! Log your session now.`,
+        });
+      }
+      onToast("Focus sprint complete!");
+    }
+  }, [timerRunning, timerMode, timerSeconds, timerSubject, onToast]);
 
   // Tab-switch / distraction detection during Full Focus Mode
   useEffect(() => {

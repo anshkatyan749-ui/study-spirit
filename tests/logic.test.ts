@@ -159,9 +159,9 @@ test("computeStudyCoachNote uses real exam, inactivity, and goal data", () => {
 
 
 test("validateStudentName blocks unusual inputs and normalizes valid names", () => {
-  assert.equal(validateStudentName("", "Katyan").ok, false);
-  assert.equal(validateStudentName("Ans123", "Katyan").ok, false);
-  assert.equal(validateStudentName("aaaa", "Katyan").ok, false);
+  assert.equal(validateStudentName("", "Patel").ok, false);
+  assert.equal(validateStudentName("Riya123", "Patel").ok, false);
+  assert.equal(validateStudentName("aaaa", "Patel").ok, false);
   assert.equal(validateStudentName("<script>", "Test").ok, false);
   assert.equal(validateStudentName("test", "user").ok, false);
 
@@ -176,6 +176,25 @@ test("validateStudentName blocks unusual inputs and normalizes valid names", () 
   assert.equal(validateAcademicTrack("<script>").ok, false);
   assert.equal(validateAcademicTrack("aaaa").ok, false);
   assert.equal(validateAcademicTrack("  Class 10 CBSE  ").value, "Class 10 CBSE");
+});
+
+test("subject alerts and stats unify casing across Science and science", () => {
+  const sample = createSampleData(TODAY);
+  const withLowerScience = [
+    ...sample,
+    {
+      id: "lower-sci",
+      date: TODAY,
+      subject: "science",
+      topic: "Optics",
+      minutes: 30,
+      confidence: 5,
+      createdAt: `${TODAY}T19:00:00.000Z`,
+      updatedAt: `${TODAY}T19:00:00.000Z`,
+    },
+  ];
+  const alerts = computeSmartAlerts(withLowerScience, DEFAULT_GOAL_HOURS, DEFAULT_SUBJECTS, TODAY);
+  assert.equal(alerts.some((a) => a.id === "inactivity-science"), false);
 });
 
 test("extractYouTubeVideoId parses standard, short, and shorts URLs", () => {

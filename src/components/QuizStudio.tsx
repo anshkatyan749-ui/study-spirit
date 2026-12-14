@@ -102,6 +102,7 @@ export function QuizStudio({
   const [outputView, setOutputView] = useState<OutputView>("quiz");
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submittedQuiz, setSubmittedQuiz] = useState(false);
+  const [loggedToHistory, setLoggedToHistory] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [startedAtMs, setStartedAtMs] = useState<number>(0);
 
@@ -111,17 +112,16 @@ export function QuizStudio({
       return;
     }
     const id = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          setSubmittedQuiz(true);
-          onToast("Quiz time is up. Review your answers.");
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => (prev === null || prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
+  }, [pack, submittedQuiz, remainingSeconds]);
+
+  useEffect(() => {
+    if (pack && !submittedQuiz && remainingSeconds === 0) {
+      setSubmittedQuiz(true);
+      onToast("Quiz time is up. Review your answers.");
+    }
   }, [pack, submittedQuiz, remainingSeconds, onToast]);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -154,6 +154,7 @@ export function QuizStudio({
       setGenError(err instanceof Error ? err.message : "Could not read that file.");
     } finally {
       setExtracting(false);
+      e.target.value = "";
     }
   };
 
@@ -220,6 +221,7 @@ export function QuizStudio({
       setPack(generated);
       setAnswers({});
       setSubmittedQuiz(false);
+      setLoggedToHistory(false);
       setStartedAtMs(Date.now());
       setRemainingSeconds(timerMinutes > 0 ? timerMinutes * 60 : null);
       setOutputView("quiz");
@@ -598,8 +600,10 @@ export function QuizStudio({
                 </div>
                 <button
                   type="button"
-                  className="cb-btn cb-btn-ink cb-btn-sm"
+                  disabled={loggedToHistory}
+                  className="cb-btn cb-btn-ink cb-btn-sm disabled:opacity-60"
                   onClick={() => {
+                    if (loggedToHistory) return;
                     const elapsedMins = Math.max(
                       5,
                       Math.round((Date.now() - startedAtMs) / 60000) || 10
@@ -613,9 +617,10 @@ export function QuizStudio({
                       minutes: elapsedMins,
                       confidence: conf,
                     });
+                    setLoggedToHistory(true);
                   }}
                 >
-                  Log quiz to history
+                  {loggedToHistory ? "Logged to history ✓" : "Log quiz to history"}
                 </button>
               </motion.div>
             )}

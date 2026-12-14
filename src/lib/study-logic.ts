@@ -369,19 +369,24 @@ export function computeDashboardStats(
 
   for (const s of list) {
     if (!s || typeof s.subject !== "string" || !s.date) continue;
+    const rawSubj = s.subject.trim();
+    if (!rawSubj) continue;
+    const key = rawSubj.toLowerCase();
     const mins = Number(s.minutes) || 0;
     const conf = Number(s.confidence) || 0;
 
-    let allEntry = subjectAllMap.get(s.subject);
+    let allEntry = subjectAllMap.get(key);
     if (!allEntry) {
       allEntry = {
-        subject: s.subject,
+        subject: rawSubj,
         confSum: 0,
         count: 0,
         lowestConfidence: conf,
         lastDate: s.date,
       };
-      subjectAllMap.set(s.subject, allEntry);
+      subjectAllMap.set(key, allEntry);
+    } else if (s.date >= allEntry.lastDate) {
+      allEntry.subject = rawSubj;
     }
     allEntry.confSum += conf;
     allEntry.count += 1;
@@ -399,15 +404,15 @@ export function computeDashboardStats(
         dayBucket.sessionCount += 1;
       }
 
-      let entry7d = subject7dMap.get(s.subject);
+      let entry7d = subject7dMap.get(key);
       if (!entry7d) {
         entry7d = {
-          subject: s.subject,
+          subject: rawSubj,
           minutes: 0,
           confSum: 0,
           sessionCount: 0,
         };
-        subject7dMap.set(s.subject, entry7d);
+        subject7dMap.set(key, entry7d);
       }
       entry7d.minutes += mins;
       entry7d.confSum += conf;
@@ -500,21 +505,32 @@ export function computeSmartAlerts(
   const list = Array.isArray(sessions) ? sessions : [];
   const stats = computeDashboardStats(list, goalHours, todayStr);
 
-  const trackedSet = new Set<string>(Array.isArray(trackedSubjects) ? trackedSubjects : []);
-  const lastDateBySubject = new Map<string, string>();
+  const trackedByKey = new Map<string, string>();
+  if (Array.isArray(trackedSubjects)) {
+    for (const t of trackedSubjects) {
+      const clean = typeof t === "string" ? t.trim() : "";
+      if (clean && !trackedByKey.has(clean.toLowerCase())) {
+        trackedByKey.set(clean.toLowerCase(), clean);
+      }
+    }
+  }
+  const lastDateBySubjectKey = new Map<string, string>();
 
   for (const s of list) {
     if (!s?.subject || !s?.date) continue;
-    trackedSet.add(s.subject);
-    const prev = lastDateBySubject.get(s.subject);
+    const clean = s.subject.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!trackedByKey.has(key)) trackedByKey.set(key, clean);
+    const prev = lastDateBySubjectKey.get(key);
     if (!prev || s.date > prev) {
-      lastDateBySubject.set(s.subject, s.date);
+      lastDateBySubjectKey.set(key, s.date);
     }
   }
 
   const inactivityAlerts: Array<SmartAlert & { daysAgo: number }> = [];
-  for (const subject of trackedSet) {
-    const lastDate = lastDateBySubject.get(subject);
+  for (const [key, subject] of trackedByKey.entries()) {
+    const lastDate = lastDateBySubjectKey.get(key);
     if (!lastDate) continue;
     const daysAgo = daysBetween(lastDate, todayStr);
     if (daysAgo !== null && daysAgo >= 3) {
